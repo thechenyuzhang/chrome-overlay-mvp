@@ -1,33 +1,19 @@
-This is a [Plasmo extension](https://docs.plasmo.com/) project bootstrapped with [`plasmo init`](https://www.npmjs.com/package/plasmo).
+# Chrome Overlay • Pause and reclaim control
 
-## Getting Started
+An experimental Chrome extension puts agent activity on top of a page. A user can pause a run, inspect its progress and decide whether to resume or stop it.
 
-First, run the development server:
+## How it works
 
-```bash
-pnpm dev
-# or
-npm run dev
+[The content script](contents/frosted.tsx) draws the overlay. [The background worker](background.ts) coordinates extension events, and the [FastAPI service](backend/app/main.py) exposes run controls and an event stream. See the [backend guide](backend/README.md) for its local setup.
+
+With pnpm installed, run `pnpm install --frozen-lockfile` and `pnpm dev`. Load the unpacked Chrome development build in a disposable browser profile. Use a local sample page and keep real browsing data out of model requests.
+
+## Offline check
+
+```sh
+python3 -m py_compile backend/app/main.py
 ```
 
-Open your browser and load the appropriate development build. For example, if you are developing for the chrome browser, using manifest v3, use: `build/chrome-mv3-dev`.
+## Results and limits
 
-You can start editing the popup by modifying `popup.tsx`. It should auto-update as you make changes. To add an options page, simply add a `options.tsx` file to the root of the project, with a react component default exported. Likewise to add a content page, add a `content.ts` file to the root of the project, importing some module and do some logic, then reload the extension on your browser.
-
-For further guidance, [visit our Documentation](https://docs.plasmo.com/)
-
-## Making production build
-
-Run the following:
-
-```bash
-pnpm build
-# or
-npm run build
-```
-
-This should create a production bundle for your extension, ready to be zipped and published to the stores.
-
-## Submit to the webstores
-
-The easiest way to deploy your Plasmo extension is to use the built-in [bpp](https://bpp.browser.market) GitHub action. Prior to using this action however, make sure to build your extension and upload the first version to the store to establish the basic credentials. Then, simply follow [this setup instruction](https://docs.plasmo.com/framework/workflows/submit) and you should be on your way for automated submission!
+The backend and six extension source files passed local syntax checks. To check behavior, follow one run ID through start, pause, resume and stop. A stopped run should stop emitting progress. Browser integration and model requests remain unverified.

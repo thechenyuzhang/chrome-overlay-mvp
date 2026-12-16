@@ -40,3 +40,9 @@ env/
 ENV/
 
 **/.env
+
+# Local development files
+__pycache__/
+*.py[cod]
+.env.local
+*.tsbuildinfo
