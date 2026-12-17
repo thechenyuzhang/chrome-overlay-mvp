@@ -1,10 +1,22 @@
-# Chrome Overlay · Giving a browser agent a pause button
+# Chrome Overlay · When has an agent really paused?
 
-A browser assistant starts working on a page. Halfway through, the user notices that the instructions were ambiguous. How can they interrupt the run, inspect what happened and decide whether to continue without losing the page?
+A user catches an ambiguous instruction in the middle of a task and clicks **Pause**. The interface acknowledges the click. Could the next step still happen?
 
-This experimental Chrome extension explores that moment. A content script puts controls over the current tab. A small FastAPI service models the lifecycle of a task and streams progress back to the interface.
+I built a Chrome overlay so a user can intervene while looking at the page the assistant is working on. Keeping the control beside the task solves one problem and exposes another. The extension and the worker can disagree, briefly, about whether work has stopped.
 
-I built the overlay to investigate whether a consistent control surface could work across sites with very different layouts. Asking a user to switch tabs to intervene defeats part of the purpose. Keeping the controls on the page raises a harder question about timing. A button can change visually before an ongoing operation has stopped.
+![The click can precede the worker checkpoint. An operation in progress may finish first.](docs/project-overview.png)
+
+## A timing edge case worth trying
+
+The [FastAPI demonstration worker](backend/app/main.py) emits five scripted progress messages. Each step checks the pause flag, logs progress and sleeps for 0.8 seconds. A paused worker polls every 0.2 seconds. These are configured delays. Measuring browser latency requires a timestamped run.
+
+| When the user pauses | What the code does next |
+|---|---|
+| During an early step | Acknowledges the request and waits before the next step |
+| During the final sleep | Can still announce completion because the final check only excludes a stopped run |
+| After a page action has taken effect | Cannot roll back that action by stopping the worker |
+
+I would show a pending pause until the worker confirms it is waiting. The key measurement is the interval between clicking pause and the last new action, with a separate record of anything that happens after acknowledgement.
 
 ## Follow a single run
 
@@ -18,8 +30,6 @@ Imagine a local form containing fictional details. The user wants to inspect the
 | Resume | `POST /api/agent/resume` | The worker can advance again |
 | Stop | `POST /api/agent/stop` | The service cancels the active worker |
 
-The distinction between **pause** and **stop** matters. A pause is cooperative. A step already under way can finish before the worker observes it. Stopping a worker cannot undo an action already completed on an external page.
-
 ## What the prototype implements
 
 - [Overlay](contents/frosted.tsx) renders the in-page interface, where a user can see activity in context.
@@ -29,7 +39,8 @@ The distinction between **pause** and **stop** matters. A pause is cooperative. 
 
 A completed demonstration run tells you that the progress loop ended. Verifying that a browser task actually succeeded requires observing the target page.
 
-## Local walkthrough
+<details>
+<summary>Load the extension and test two independent runs</summary>
 
 Follow the [backend setup](backend/README.md) in an isolated Python environment. The service listens on `127.0.0.1:7788` in the documented development command. Check that the [side panel](sidepanel.tsx) points to that same address. For the extension, use pnpm in the repository root.
 
@@ -40,10 +51,10 @@ pnpm dev
 
 Load the unpacked development build into a disposable Chrome profile. Use a synthetic local page. Avoid inviting the extension to analyze personal tabs, screenshots or authenticated content.
 
-## How to evaluate control
-
 Start two runs with distinguishable tasks. Pause one while the other continues. Check whether each event stays attached to its own ID. Stop the paused run, then verify that it never announces successful completion. Repeat with an unknown ID and inspect the error state.
 
-The local review checked syntax for the backend and six extension source files. A quick Python check is `python3 -m py_compile backend/app/main.py`. End-to-end browser behavior, long-running cancellations and model output still need separate testing. The most informative next measurement would be the delay from clicking pause to the last new progress event.
+Use `python3 -m py_compile backend/app/main.py` for a syntax check. The two-run scenario is a proposed integration test. Browser behavior and model output remain unverified.
+
+</details>
 
 [Chenyu Zhang](https://www.chenyuzhang.com/) · [More projects](https://www.chenyuzhang.com/#home)
